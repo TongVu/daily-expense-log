@@ -1,5 +1,5 @@
 // Bump the cache version whenever a shipped asset changes.
-const CACHE_NAME = 'daybook-static-v11';
+const CACHE_NAME = 'daybook-static-v12';
 const APP_FILES = [
   './',
   './index.html',
@@ -12,6 +12,13 @@ const APP_FILES = [
   './manifest.webmanifest',
   './locales/en.json',
   './locales/vi.json',
+  './assets/daily-expenses-logo/app-icon-1024.png',
+  './assets/daily-expenses-logo/icon-128.png',
+  './assets/daily-expenses-logo/icon-16.png',
+  './assets/daily-expenses-logo/icon-180.png',
+  './assets/daily-expenses-logo/icon-32.png',
+  './assets/daily-expenses-logo/icon-48.png',
+  './assets/daily-expenses-logo/logo.svg',
 ];
 
 self.addEventListener('install', (event) => {

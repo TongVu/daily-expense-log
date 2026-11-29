@@ -62,6 +62,52 @@ test('service worker precaches every shipped file, including imported modules', 
   }
 });
 
+test('brand and PWA icon references resolve under a GitHub Pages project path', async () => {
+  const html = await readFile(new URL('index.html', dist), 'utf8');
+  const manifest = JSON.parse(
+    await readFile(new URL('manifest.webmanifest', dist), 'utf8'),
+  );
+  const htmlReferences = [
+    ...html.matchAll(
+      /(?:href|src)="(\.\/assets\/daily-expenses-logo\/[^"]+)"/g,
+    ),
+  ].map(([, reference]) => reference);
+  assert.deepEqual(
+    new Set(htmlReferences),
+    new Set([
+      './assets/daily-expenses-logo/icon-16.png',
+      './assets/daily-expenses-logo/icon-32.png',
+      './assets/daily-expenses-logo/icon-180.png',
+      './assets/daily-expenses-logo/logo.svg',
+    ]),
+  );
+  const references = [
+    ...htmlReferences,
+    ...manifest.icons.map((icon) => icon.src),
+  ];
+  const pageBase = new URL('https://example.github.io/daily-expense-log/');
+  for (const reference of references) {
+    const resolved = new URL(reference, pageBase);
+    assert.equal(resolved.origin, pageBase.origin);
+    assert.ok(resolved.pathname.startsWith(pageBase.pathname));
+    const relativePath = resolved.pathname.slice(pageBase.pathname.length);
+    await readFile(new URL(relativePath, dist));
+  }
+  assert.deepEqual(
+    manifest.icons.map(({ sizes, type }) => [sizes, type]),
+    [
+      ['128x128', 'image/png'],
+      ['1024x1024', 'image/png'],
+    ],
+  );
+  for (const icon of manifest.icons) {
+    const image = await readFile(new URL(icon.src, dist));
+    assert.equal(image.toString('hex', 0, 8), '89504e470d0a1a0a');
+    assert.equal(image.readUInt32BE(16), Number(icon.sizes.split('x')[0]));
+    assert.equal(image.readUInt32BE(20), Number(icon.sizes.split('x')[1]));
+  }
+});
+
 test('English and Vietnamese dictionaries have matching keys', async () => {
   const english = JSON.parse(
     await readFile(new URL('locales/en.json', dist), 'utf8'),

@@ -52,6 +52,37 @@ test('calendar, optional wizard fields, edit, translation, photos, copy, and rem
     [...document.querySelectorAll('.wizard-step')].findIndex(
       (el) => !el.classList.contains('hidden'),
     );
+  const swipe = (
+    startX,
+    endX,
+    startY = 200,
+    endY = startY,
+    target = document.querySelector('.wizard-step:not(.hidden) .step-intro'),
+    multitouch = false,
+    moves = [],
+  ) => {
+    const dispatch = (type, x, y) => {
+      const event = new window.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', {
+        value:
+          type === 'touchend'
+            ? []
+            : multitouch
+              ? [
+                  { clientX: x, clientY: y },
+                  { clientX: x + 1, clientY: y },
+                ]
+              : [{ clientX: x, clientY: y }],
+      });
+      Object.defineProperty(event, 'changedTouches', {
+        value: [{ clientX: x, clientY: y }],
+      });
+      target.dispatchEvent(event);
+    };
+    dispatch('touchstart', startX, startY);
+    moves.forEach(([x, y]) => dispatch('touchmove', x, y));
+    dispatch('touchend', endX, endY);
+  };
 
   try {
     await import('../dist/app.js');
@@ -92,8 +123,20 @@ test('calendar, optional wizard fields, edit, translation, photos, copy, and rem
     assert.equal($('copy-day').disabled, true);
     click('add-expense');
     assert.equal(step(), 0);
+    const dots = [...document.querySelectorAll('.wizard-dot')];
+    assert.equal(dots.length, 3);
+    assert.equal(dots[0].getAttribute('aria-current'), 'step');
+    assert.equal(dots[2].disabled, true);
+    dots[2].click();
+    assert.equal(step(), 0);
     click('skip-photo');
     assert.equal(step(), 1);
+    assert.equal(dots[2].disabled, true);
+    swipe(140, 220);
+    assert.equal(step(), 0);
+    swipe(220, 140);
+    assert.equal(step(), 1);
+    assert.equal(dots[1].getAttribute('aria-current'), 'step');
     $('amount').value = '-1';
     click('continue-amount');
     $('expense-form').dispatchEvent(
@@ -141,7 +184,57 @@ test('calendar, optional wizard fields, edit, translation, photos, copy, and rem
     );
     document.querySelector('.expense-menu button').click();
     assert.equal(step(), 2);
+    assert.equal(dots[2].getAttribute('aria-current'), 'step');
+    assert.equal(
+      dots.every((dot) => !dot.disabled),
+      true,
+    );
+    assert.equal(document.querySelector('#photo-preview img') !== null, true);
     assert.equal($('note').value, 'Coffee');
+    $('note').value = 'Draft title';
+    $('description').value = 'Draft details';
+    $('edit-date').value = '2025-01-02';
+    dots[1].click();
+    assert.equal(step(), 1);
+    assert.equal($('note').value, 'Draft title');
+    assert.equal($('description').value, 'Draft details');
+    assert.equal($('edit-date').value, '2025-01-02');
+    swipe(10, 100);
+    assert.equal(step(), 1);
+    swipe(150, 240);
+    assert.equal(step(), 0);
+    swipe(150, 80, 200, 200, document.querySelector('.photo-picker'));
+    assert.equal(step(), 0);
+    swipe(150, 80);
+    assert.equal(step(), 1);
+    // A vertical-first move cancels even if the touch later ends sideways.
+    swipe(150, 80, 200, 205, undefined, false, [[152, 220]]);
+    assert.equal(step(), 1);
+    swipe(150, 80, 200, 205);
+    assert.equal(step(), 2);
+    swipe(150, 220, 200, 200, $('note'));
+    assert.equal(step(), 2);
+    swipe(150, 220);
+    assert.equal(step(), 1);
+    dots[2].click();
+    assert.equal(step(), 2);
+    dots[0].click();
+    assert.equal(step(), 0);
+    swipe(150, 80, 200, 200, undefined, true);
+    assert.equal(step(), 0);
+    assert.equal(document.querySelector('#photo-preview img') !== null, true);
+    dots[2].click();
+    assert.equal(step(), 2);
+    assert.equal($('note').value, 'Draft title');
+    assert.equal($('description').value, 'Draft details');
+    assert.equal($('edit-date').value, '2025-01-02');
+    assert.equal(dots[0].getAttribute('aria-label'), 'Photo step');
+    click('language-switcher');
+    await waitFor(() => document.documentElement.lang === 'vi');
+    assert.equal(dots[0].getAttribute('aria-label'), 'Bước ảnh');
+    assert.equal(dots[2].getAttribute('aria-current'), 'step');
+    click('language-switcher');
+    await waitFor(() => document.documentElement.lang === 'en');
     $('note').value = 'Updated coffee';
     $('amount').value = '25.5';
     $('expense-form').dispatchEvent(

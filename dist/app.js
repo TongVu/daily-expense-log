@@ -21,6 +21,7 @@ let editingExpense = null;
 let photoCleared = false;
 let lightboxUrl = null;
 let wizardStep = 0;
+let highestWizardStep = 0;
 let displayedDayExpenses = [];
 let toastTimer;
 
@@ -64,6 +65,7 @@ function applyLanguage() {
   $('note').placeholder = t('Coffee, groceries, bus fare…');
   $('description').placeholder = t('Add more context about this expense…');
   $('amount').setAttribute('aria-label', t('Amount'));
+  $('wizard-progress').setAttribute('aria-label', t('Expense steps'));
   $('calendar-grid').setAttribute('aria-label', t('Calendar'));
   $('prev-month').setAttribute('aria-label', t('Previous month'));
   $('next-month').setAttribute('aria-label', t('Next month'));
@@ -399,16 +401,24 @@ async function renderDay() {
 // Expense wizard and photo viewer
 
 function setWizardStep(step) {
-  wizardStep = Math.max(0, Math.min(2, step));
+  const target = Math.max(0, Math.min(2, step));
+  if (!editingExpense && target > highestWizardStep + 1) return;
+  wizardStep = target;
+  highestWizardStep = Math.max(highestWizardStep, wizardStep);
   document
     .querySelectorAll('.wizard-step')
     .forEach((section, index) =>
       section.classList.toggle('hidden', index !== wizardStep),
     );
-  $('wizard-count').textContent =
-    currentLanguage === 'vi'
-      ? `Bước ${wizardStep + 1}/3`
-      : `${wizardStep + 1} of 3`;
+  const stepNames = ['Photo step', 'Amount step', 'Details step'];
+  document.querySelectorAll('.wizard-dot').forEach((button, index) => {
+    button.setAttribute('aria-label', t(stepNames[index]));
+    button.setAttribute(
+      'aria-current',
+      index === wizardStep ? 'step' : 'false',
+    );
+    button.disabled = !editingExpense && index > highestWizardStep;
+  });
   const titles = editingExpense
     ? ['Edit photo', 'Edit amount', 'Edit details']
     : ['Add a photo', 'Add an amount', 'Expense details'];
@@ -429,6 +439,7 @@ function startAddExpense() {
   $('photo').value = '';
   $('photo-preview').replaceChildren();
   $('photo-preview').classList.add('hidden');
+  highestWizardStep = 0;
   setWizardStep(0);
   showView('form');
   $('photo').click();
@@ -473,6 +484,7 @@ function startEditExpense(expense) {
   $('edit-date-field').classList.remove('hidden');
   $('photo').value = '';
   showPhotoPreview(expense.photo);
+  highestWizardStep = 2;
   setWizardStep(2);
   showView('form');
   $('note').focus({ preventScroll: true });
@@ -535,6 +547,11 @@ $('cancel-form').addEventListener('click', () => {
   renderDay();
   showView('day');
 });
+document.querySelectorAll('.wizard-dot').forEach((button) => {
+  button.addEventListener('click', () =>
+    setWizardStep(Number(button.dataset.step)),
+  );
+});
 $('skip-photo').addEventListener('click', () => setWizardStep(1));
 $('continue-photo').addEventListener('click', () => setWizardStep(1));
 $('skip-amount').addEventListener('click', () => {
@@ -548,6 +565,73 @@ $('continue-amount').addEventListener('click', () => {
 });
 $('skip-details').addEventListener('click', () => saveExpense(null, true));
 $('close-photo').addEventListener('click', closePhoto);
+
+let touchStart = null;
+const wizard = $('form-view');
+const interactiveStart = (target) =>
+  target.closest(
+    'button, input, textarea, select, label, a, [contenteditable="true"]',
+  );
+wizard.addEventListener(
+  'touchstart',
+  (event) => {
+    touchStart = null;
+    if (event.touches.length !== 1 || !event.target.closest('.wizard-step'))
+      return;
+    const touch = event.touches[0];
+    if (
+      touch.clientX <= 24 ||
+      touch.clientX >= window.innerWidth - 24 ||
+      interactiveStart(event.target)
+    )
+      return;
+    touchStart = { x: touch.clientX, y: touch.clientY };
+  },
+  { passive: true },
+);
+wizard.addEventListener(
+  'touchmove',
+  (event) => {
+    if (!touchStart) return;
+    if (event.touches.length !== 1) {
+      touchStart = null;
+      return;
+    }
+    const touch = event.touches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    if (Math.abs(dy) >= 10 && Math.abs(dy) > Math.abs(dx) * 1.25)
+      touchStart = null;
+  },
+  { passive: true },
+);
+wizard.addEventListener(
+  'touchend',
+  (event) => {
+    if (
+      !touchStart ||
+      event.changedTouches.length !== 1 ||
+      event.touches.length !== 0
+    ) {
+      touchStart = null;
+      return;
+    }
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+    setWizardStep(wizardStep + (dx < 0 ? 1 : -1));
+  },
+  { passive: true },
+);
+wizard.addEventListener(
+  'touchcancel',
+  () => {
+    touchStart = null;
+  },
+  { passive: true },
+);
 $('photo-lightbox').addEventListener('click', (event) => {
   if (event.target === $('photo-lightbox')) closePhoto();
 });

@@ -11,6 +11,23 @@
       name="description"
       content="A quiet, private place to keep track of daily spending."
     />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="./assets/daily-expenses-logo/icon-16.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="./assets/daily-expenses-logo/icon-32.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="./assets/daily-expenses-logo/icon-180.png"
+    />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
     <title>Daybook — Daily expenses</title>
@@ -24,7 +41,9 @@
           href="#calendar"
           aria-label="Daybook home"
         >
-          <span class="brand-mark" aria-hidden="true">d.</span>
+          <span class="brand-mark" aria-hidden="true">
+            <img src="./assets/daily-expenses-logo/logo.svg" alt="" />
+          </span>
           <span>daybook</span>
         </a>
         <button
@@ -168,7 +187,15 @@
         </button>
         <div class="wizard-heading">
           <div class="eyebrow">ADD AN EXPENSE</div>
-          <span id="wizard-count" class="count-pill">1 of 3</span>
+          <nav
+            id="wizard-progress"
+            class="wizard-progress"
+            aria-label="Expense steps"
+          >
+            <button class="wizard-dot" type="button" data-step="0"></button>
+            <button class="wizard-dot" type="button" data-step="1"></button>
+            <button class="wizard-dot" type="button" data-step="2"></button>
+          </nav>
         </div>
         <h1 id="form-title">Add a photo</h1>
         <p id="form-date" class="subtitle form-date"></p>
